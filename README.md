@@ -1,46 +1,83 @@
 # LinkedIn Focus Feed
 
-A Chrome extension that enhances your LinkedIn feed by removing distracting promotional content and marketing suggestions, allowing you to focus on meaningful updates from your professional network.
+A Firefox (and Chrome) extension that turns your LinkedIn feed back into what it should be: **real updates from people you actually know**. That means community news, job changes and milestones, and honest business insight. It cuts influencers, "X liked this" activity, AI hot takes, engagement bait and ads.
+
+Inspired by LinkOff, with a different focus: LinkOff hides *post types*. Focus Feed asks **who wrote this, and is it worth your time?**
 
 ## Features
 
-- **Configurable filters** — Popup UI lets you turn each filter on or off so you see the feed you want
-- Removes **Suggested** posts
-- Removes **Recommended for you** sections
-- Removes **Jobs recommended for you** sections
-- Removes **Promoted** posts
-- Hides marketing-related content:
-  - Posts with "Learn More" links
-  - Posts with "Explore" links
-- Removes job-related content:
-  - "Search Open Jobs" posts
-  - Posts containing job-related content
-- Creates a cleaner, more focused news feed
-- Automatically handles dynamically loaded content
-- Works with LinkedIn’s current layout (supports both legacy and new DOM structure)
+### Whose posts you see
+| Filter | Default | What it catches |
+| --- | --- | --- |
+| Connection activity | off (shown) | "Jane likes / commented on / reposted / finds this insightful". When shown, the post appears even if a stranger wrote it; content filters still apply |
+| People outside your network | on | Authors with a **Follow** button: not connected, not followed |
+| Followed, not connected | on | 2nd/3rd-degree creators you follow |
+| Influencer-style authors | on | "Top Voice", "Helping founders scale…", coaches, ghostwriters (never hides 1st-degree) |
+| Company & page posts | off | Pages you follow; kept by default for community and org news |
+| Promoted, Suggested, Recommended | on | Ads and algorithm filler |
 
-## Installation
+### Content quality
+- **AI hype**: "How AI changed my workflow", ChatGPT tips, agentic everything. Scoring needs several signals, so a passing mention of AI is fine.
+- **Engagement bait**: "Agree?", ♻️ repost, "comment YES", broetry hooks.
+- **Self-promotion**: "link in comments", DM me, webinars, free guides.
+- **Hashtag spam**.
+- **Sensitivity**: Relaxed, Balanced or Strict.
+- **Always keep life updates**: new jobs, promotions, anniversaries and milestones are never content-filtered.
+- **Don't content-filter connections** (optional): apply the content filters only to people outside your network.
 
-1. Clone this repository or download it as a ZIP file
-2. Open Chrome and go to `chrome://extensions/`
-3. Turn on **Developer mode** (top right)
-4. Click **Load unpacked** and choose the inner `linkedin-focus-feed` folder (the one that contains `manifest.json`, `content.js`, and `popup.html`)
-5. The extension runs on LinkedIn automatically; click its icon to open the popup and choose which filters to apply
+### Post types
+Hiring and job posts, polls, videos, carousels, articles and newsletters, events, and posts older than a day, week or month.
 
-## How It Works
+### Your lists
+- **Always show these people / pages**: overrides every filter.
+- **Always show posts mentioning**: e.g. `climate`, `conservation`.
+- **Hide posts mentioning**: your own blocklist.
 
-The extension reads your filter choices from the popup (stored in Chrome sync) and hides matching feed items on LinkedIn. It runs on page load and re-scans the feed every 500ms so new content is filtered as it appears. You can toggle any filter on or off at any time; changes apply immediately on open LinkedIn tabs.
+### Display and page clean-up
+- **Gentle mode**: filtered posts collapse into a faded strip that shows *why* each was filtered. Click one to reveal it. Turn gentle mode off to remove posts completely.
+- **Wide mode**, **Sort by Recent**, **Hide the whole feed** (focus mode).
+- Hide LinkedIn News, "Add to your feed", Premium upsells, sidebar ads, games, LinkedIn Learning promos and the messaging pop-up.
+- Presets: *My network only*, *Balanced*, *Ads only*.
+- A live count of what was filtered on the current page, broken down by reason.
 
-## Contributing
+All filtering happens locally in your browser. Nothing is sent anywhere.
 
-Feel free to contribute to this project by submitting issues or pull requests.
+## Install
 
-## Ideas for Improvement
+### Firefox (140+)
+1. Go to `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and select `linkedin-focus-feed/manifest.json`.
+3. Open the extension popup. If it shows **Allow on LinkedIn**, click it. Firefox treats MV3 host access as opt-in.
 
-> This was created as a personal project and adheres to my own personal preferences. Some remaining elements may not be removed.
+Temporary add-ons are removed when Firefox restarts. To keep it installed, run `npm run build`, then sign the zip through [AMO](https://addons.mozilla.org/developers/) as an unlisted add-on. Or use `npm run start:firefox` during development.
 
-- Add more filter types or remove other non-relevant elements
-- Publish to Chrome Web Store (LinkedIn terms of service and store policies are a consideration)
+### Chrome / Edge / Brave
+`chrome://extensions` → enable **Developer mode** → **Load unpacked** → choose the `linkedin-focus-feed` folder.
+
+## How it works
+
+```
+linkedin-focus-feed/
+  manifest.json
+  src/settings.js     defaults, presets, popup schema, storage helpers (shared)
+  src/rules.js        pure classifier: post text + flags → reasons to hide
+  src/content.js      finds posts, extracts signals, applies hide/fade, page clean-up
+  src/popup/          popup UI
+tests/rules.test.cjs  classifier tests (npm test)
+```
+
+`content.js` reads each post's rendered text up to the Like/Comment/Repost bar, so comment threads never affect classification. It works out the author's relationship to you from the degree badge (`• 1st`), the Follow button and follower counts, then passes everything to `rules.js`. Selectors cover both LinkedIn's legacy DOM and its 2025+ DOM, and the classifier relies mostly on visible text, so it holds up better when LinkedIn renames CSS classes.
+
+When LinkedIn changes its layout, the selectors at the top of `src/content.js` are the place to look. When a post gets misclassified, add a case to `tests/rules.test.cjs`.
+
+## Development
+
+```
+npm test        # classifier tests
+npm run lint    # Mozilla web-ext lint
+```
+
+Limitations: detection is English-only, and the AI-hype and bait word packs in `src/rules.js` are a matter of taste. Edit them freely.
 
 ## License
 

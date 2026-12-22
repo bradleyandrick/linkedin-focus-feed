@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Focus Feed</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">◎</span>
+      <div>
+        <h1>Focus Feed</h1>
+        <p>Your network. Real updates. Less noise.</p>
+      </div>
+    </div>
+    <button id="enabled" class="power" role="switch" aria-checked="true">
+      <span class="power-label">ON</span><span class="power-knob"></span>
+    </button>
+  </header>
+
+  <div id="permission" class="banner" hidden>
+    Firefox needs permission to run on linkedin.com.
+    <button id="grant">Allow on LinkedIn</button>
+  </div>
+
+  <section class="stats" id="stats">
+    <div class="stat-main"><span id="stat-total">–</span><small id="stat-caption">Open your LinkedIn feed to see stats</small></div>
+    <ul id="stat-breakdown"></ul>
+  </section>
+
+  <section class="quick">
+    <label class="row">
+      <span class="row-text">
+        <span class="row-label">Gentle mode
+          <span class="info" tabindex="0" data-tip="On: hidden posts become a faded strip saying why. Click one to reveal it. Off: hidden posts disappear completely.">i</span>
+        </span>
+      </span>
+      <span class="switch"><input type="checkbox" data-key="gentleMode" /><span></span></span>
+    </label>
+    <label class="row">
+      <span class="row-text"><span class="row-label">Wide mode</span></span>
+      <span class="switch"><input type="checkbox" data-key="wideMode" /><span></span></span>
+    </label>
+    <label class="row">
+      <span class="row-text"><span class="row-label">Sort feed by Recent</span></span>
+      <span class="switch"><input type="checkbox" data-key="sortRecent" /><span></span></span>
+    </label>
+    <div class="presets">
+      <span class="presets-label">Presets</span>
+      <div id="presets"></div>
+    </div>
+  </section>
+
+  <main id="sections"></main>
+
+  <footer>
+    Settings sync across your browsers. Filtering happens locally; nothing is sent anywhere.
+  </footer>
+
+  <script src="../settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

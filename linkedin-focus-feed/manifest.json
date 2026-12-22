@@ -1,19 +1,43 @@
 {
   "manifest_version": 3,
   "name": "LinkedIn Focus Feed",
-  "version": "1.2",
-  "description": "Hides annoying LinkedIn posts and makes your feed mostly be posts from actual people you follow.",
-  "permissions": ["scripting", "storage"],
-  "host_permissions": ["https://www.linkedin.com/*"],
+  "version": "2.0.0",
+  "description": "See real updates from your actual network. Filters ads, influencers, connection activity, AI hype and engagement bait — with a gentle fade mode.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.linkedin.com/*"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "linkedin-focus-feed@local",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    }
+  },
   "action": {
-    "default_popup": "popup.html",
+    "default_popup": "src/popup/popup.html",
     "default_title": "LinkedIn Focus Feed"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.linkedin.com/*"],
-      "js": ["content.js"],
-      "run_at": "document_end"
+      "matches": [
+        "https://www.linkedin.com/*"
+      ],
+      "js": [
+        "src/settings.js",
+        "src/rules.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
     }
   ]
 }

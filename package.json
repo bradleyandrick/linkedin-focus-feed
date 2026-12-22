@@ -1,0 +1,10 @@
+{
+  "name": "linkedin-focus-feed",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/",
+    "lint": "npx --yes web-ext lint -s linkedin-focus-feed",
+    "start:firefox": "npx --yes web-ext run -s linkedin-focus-feed --start-url https://www.linkedin.com/feed/",
+    "build": "npx --yes web-ext build -s linkedin-focus-feed -a dist --overwrite-dest"
+  }
+}
