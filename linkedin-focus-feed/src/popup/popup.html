@@ -32,6 +32,13 @@
   <section class="quick">
     <label class="row">
       <span class="row-text">
+        <span class="row-label">Focus mode</span>
+        <span class="row-hint">Read your filtered feed in a new full-page layout</span>
+      </span>
+      <span class="switch"><input type="checkbox" data-key="readerMode" /><span></span></span>
+    </label>
+    <label class="row">
+      <span class="row-text">
         <span class="row-label">Gentle mode
           <span class="info" tabindex="0" data-tip="On: hidden posts become a faded strip saying why. Click one to reveal it. Off: hidden posts disappear completely.">i</span>
         </span>
@@ -39,17 +46,9 @@
       <span class="switch"><input type="checkbox" data-key="gentleMode" /><span></span></span>
     </label>
     <label class="row">
-      <span class="row-text"><span class="row-label">Wide mode</span></span>
-      <span class="switch"><input type="checkbox" data-key="wideMode" /><span></span></span>
-    </label>
-    <label class="row">
       <span class="row-text"><span class="row-label">Sort feed by Recent</span></span>
       <span class="switch"><input type="checkbox" data-key="sortRecent" /><span></span></span>
     </label>
-    <div class="presets">
-      <span class="presets-label">Presets</span>
-      <div id="presets"></div>
-    </div>
   </section>
 
   <main id="sections"></main>

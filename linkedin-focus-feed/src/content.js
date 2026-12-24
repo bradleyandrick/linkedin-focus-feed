@@ -4,7 +4,7 @@
 (function () {
   "use strict";
 
-  const { classify, REASONS, PREMIUM_UPSELL } = globalThis.LFFRules;
+  const { analyze, classify, REASONS, PREMIUM_UPSELL } = globalThis.LFFRules;
   const Settings = globalThis.LFFSettings;
   const ext = Settings.ext();
 
@@ -33,12 +33,10 @@
   const FLAG_SELECTORS = {
     hasVideo: "video, [data-view-name*='video'], .update-components-linkedin-video",
     hasDocument: "[data-view-name='feed-document-container'], .update-components-document__container, .document-s-container",
-    hasArticle: "a[href*='/pulse/'], a[href*='/newsletters/'], .update-components-article",
-    hasEvent: "a[href*='/events/'], .update-components-event",
-    hasJobCard: ".job-card-container, div[data-job-id], a[href*='/jobs/view/']",
     hasPoll: ".update-components-poll, [data-view-name*='poll']",
-    hasFollowButton: "button[aria-label^='Follow '], [data-view-name='edge-creation-follow-action']",
   };
+  const FOLLOW_SELECTOR = "button[aria-label^='Follow '], [data-view-name='edge-creation-follow-action']";
+  const AUTHOR_SELECTOR = "a[href*='/in/'], a[href*='/company/'], a[href*='/showcase/'], a[href*='/school/']";
 
   // Sidebar / chrome modules: CSS selectors plus heading text fallbacks.
   const CHROME = {
@@ -95,6 +93,7 @@
     const style = document.createElement("style");
     style.id = "lff-styles";
     style.textContent = `
+html.lff-reading { overflow: hidden !important; }
 html.lff-on .lff-hide { display: none !important; }
 
 html.lff-on .lff-gentle {
@@ -115,13 +114,6 @@ html.lff-on .lff-gentle::before {
   border-radius: 8px;
 }
 
-html.lff-on.lff-wideMode main > div,
-html.lff-on.lff-wideMode .scaffold-layout__inner,
-html.lff-on.lff-wideMode .scaffold-layout {
-  max-width: none !important; width: 100% !important;
-  margin-left: 0 !important; margin-right: 0 !important;
-  padding-left: 1rem !important; padding-right: 1rem !important;
-}
 ${chromeCss}
 `;
     (document.head || document.documentElement).appendChild(style);
@@ -130,13 +122,15 @@ ${chromeCss}
   function syncRootClasses() {
     const root = document.documentElement;
     root.classList.toggle("lff-on", !!settings.enabled);
-    root.classList.toggle("lff-wideMode", !!settings.wideMode);
     for (const key of Object.keys(CHROME)) root.classList.toggle(`lff-${key}`, !!settings[key]);
   }
 
   // ---------------------------------------------------------------------------
   // Post discovery + signal extraction
   // ---------------------------------------------------------------------------
+  // The feed and its tabs (/, /feed/, /feed/foryou/, /feed/following/…), not
+  // deeper pages like /feed/update/<post> or /feed/hashtag/<tag>/.
+  const isMainFeed = () => /^\/(feed(\/[\w-]+)?\/?)?$/.test(location.pathname);
   const isFeedPage = () => location.pathname === "/" || location.pathname.startsWith("/feed");
 
   function findPosts() {
@@ -169,9 +163,16 @@ ${chromeCss}
   function extract(el) {
     const flags = {};
     for (const [flag, sel] of Object.entries(FLAG_SELECTORS)) flags[flag] = !!el.querySelector(sel);
-    const firstProfileLink = el.querySelector("a[href*='/in/'], a[href*='/company/'], a[href*='/showcase/'], a[href*='/school/']");
-    flags.authorIsCompany = !!firstProfileLink && !/\/in\//.test(firstProfileLink.getAttribute("href") || "");
     const commentaryEl = el.querySelector(COMMENTARY_SELECTOR);
+    // Only the post's own header: reshared posts and comments have authors and
+    // Follow buttons of their own.
+    const inHeader = (node) =>
+      !commentaryEl || !!(node.compareDocumentPosition(commentaryEl) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const author = Array.from(el.querySelectorAll(AUTHOR_SELECTOR)).find(inHeader);
+    flags.hasAuthor = !!author;
+    flags.authorIsCompany = !!author && !/\/in\//.test(author.getAttribute("href") || "");
+    flags.hasFollowButton = Array.from(el.querySelectorAll(FOLLOW_SELECTOR))
+      .some((b) => inHeader(b) && !/^following/i.test(b.textContent.trim()));
     return {
       lines: readLines(el),
       commentary: commentaryEl ? commentaryEl.innerText || commentaryEl.textContent : null,
@@ -179,8 +180,7 @@ ${chromeCss}
     };
   }
 
-  // Per-post cache: we can only read layout-accurate innerText while the post
-  // is rendered, so keep the last good extraction for strictly hidden posts.
+  // Per-post cache, refreshed when the post's text changes.
   const cache = new WeakMap(); // el -> { sig, data, reasons }
 
   function applyResult(el, reasons) {
@@ -197,12 +197,24 @@ ${chromeCss}
     }
   }
 
+  // Posts load in stages and get redrawn. If the "Jane likes this" line drops
+  // out of the same post later on, remember it instead of changing our mind.
+  function keepActivity(data, previous) {
+    const opening = (d) => (d.commentary || "").trim().slice(0, 80);
+    if (!opening(data) || opening(data) !== opening(previous)) return;
+    data.activityLine = analyze(previous).activityLine;
+  }
+
   function processPost(el, force) {
     const sig = el.textContent.length;
     let entry = cache.get(el);
-    const strictlyHidden = el.classList.contains("lff-hide");
-    if (!entry || (!strictlyHidden && entry.sig !== sig)) {
-      entry = { sig, data: extract(el) };
+    if (!entry || entry.sig !== sig) {
+      // innerText needs layout, so un-hide while reading. applyResult() below
+      // puts the class back before the browser paints.
+      el.classList.remove("lff-hide");
+      const data = extract(el);
+      if (entry) keepActivity(data, entry.data);
+      entry = { sig, data };
       cache.set(el, entry);
       force = true;
     }
@@ -369,6 +381,7 @@ ${chromeCss}
     }
 
     sortState.busy = true;
+    reader.setInert(false); // LinkedIn's menu needs focus to open
     sortState.attempts++;
     try {
       log(`opening sort menu (attempt ${sortState.attempts})`, toggle);
@@ -387,19 +400,54 @@ ${chromeCss}
       }
     } finally {
       sortState.busy = false;
+      reader.setInert(reader.isReading());
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Focus mode (the reader): redraws the posts we keep in a separate layout (src/reader.js)
+  // ---------------------------------------------------------------------------
+  const reader = globalThis.LFFReader.create({
+    commentarySelector: COMMENTARY_SELECTOR,
+    postSelector: POST_SELECTORS,
+    onExit: () => Settings.save({ readerMode: false }),
+    onEnter: () => Settings.save({ readerMode: true }),
+  });
 
   // ---------------------------------------------------------------------------
   // Main loop
   // ---------------------------------------------------------------------------
   function run(force) {
+    injectStyles(); // LinkedIn can remove it; no-op while it's there
     syncRootClasses();
+    const reading = settings.enabled && settings.readerMode && isMainFeed();
+    guard(() => reader.setActive(reading, settings.enabled && isMainFeed(),
+      !settings.enabled ? "extension switched off" : !settings.readerMode ? "Focus mode setting is off" : `not the feed page (${location.pathname})`));
+    // The reader (if any) is drawn now, so the load-time placeholder can go.
+    const boot = document.getElementById("lff-boot");
+    if (boot) boot.remove();
     if (!settings.enabled) return;
     markChromeByHeadings();
     maybeSortRecent();
     if (!isFeedPage()) return;
-    for (const el of findPosts()) processPost(el, force);
+    const posts = findPosts();
+    for (const el of posts) processPost(el, force);
+    if (!reading) return;
+    guard(() => {
+      if (force) reader.refilter(settings);
+      reader.sync(posts.map((el) => ({ el, data: cache.get(el).data, reasons: cache.get(el).reasons })), settings);
+    });
+  }
+
+  // A reader problem must never stop filtering.
+  let lastError = "";
+  function guard(fn) {
+    try {
+      fn();
+    } catch (err) {
+      if (String(err) !== lastError) console.error("[Focus Feed] reader view failed:", err);
+      lastError = String(err);
+    }
   }
 
   function resetAll() {
@@ -450,7 +498,8 @@ ${chromeCss}
 
   ext.storage.onChanged.addListener((changes, area) => {
     if (area !== "sync") return;
-    for (const [key, { newValue }] of Object.entries(changes)) {
+    for (const [key, { oldValue, newValue }] of Object.entries(changes)) {
+      if (key === "readerMode" || key === "enabled") console.info(`[Focus Feed] setting ${key} changed: ${oldValue} → ${newValue}`);
       settings[key] = newValue === undefined ? Settings.DEFAULTS[key] : newValue;
     }
     resetAll();

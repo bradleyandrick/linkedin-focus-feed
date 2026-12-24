@@ -22,27 +22,9 @@
     const text = el("span", { className: "row-text" }, [el("span", { className: "row-label", textContent: item.label })]);
     if (item.hint) text.append(el("span", { className: "row-hint", textContent: item.hint }));
     const controls = [];
-    if (item.invert) controls.push(el("span", { className: "state" }));
+    controls.push(el("span", { className: "state" }));
     controls.push(el("span", { className: "switch" }, [input, el("span")]));
     return el("label", { className: "row" }, [text, ...controls]);
-  }
-
-  function renderSelect(item) {
-    const select = el("select");
-    select.dataset.key = item.key;
-    for (const [value, label] of item.options) select.append(el("option", { value, textContent: label }));
-    const text = el("span", { className: "row-text" }, [el("span", { className: "row-label", textContent: item.label })]);
-    return el("label", { className: "row" }, [text, select]);
-  }
-
-  function renderList(item) {
-    const area = el("textarea", { placeholder: item.placeholder || "", spellcheck: false });
-    area.dataset.key = item.key;
-    return el("label", { className: "list-row" }, [
-      el("span", { className: "row-label", textContent: item.label }),
-      el("span", { className: "row-hint", textContent: " one per line" }),
-      area,
-    ]);
   }
 
   function renderSections() {
@@ -50,33 +32,24 @@
     Settings.SECTIONS.forEach((section, i) => {
       const body = el("div", { className: "section-body" });
       for (const item of section.items) {
-        body.append(item.type === "select" ? renderSelect(item) : item.type === "list" ? renderList(item) : renderToggle(item));
+        body.append(renderToggle(item));
       }
       const parts = [el("summary", { textContent: section.title })];
       if (section.note) parts.push(el("p", { className: "section-note", textContent: section.note }));
       const details = el("details", { open: i === 0 }, [...parts, body]);
       root.append(details);
     });
-
-    for (const [id, preset] of Object.entries(Settings.PRESETS)) {
-      const btn = el("button", { textContent: preset.label, type: "button" });
-      btn.addEventListener("click", () => save(preset.values));
-      $("#presets").append(btn);
-    }
   }
 
   function paint() {
     document.querySelectorAll("[data-key]").forEach((input) => {
       const v = current[input.dataset.key];
-      if (input.type === "checkbox") {
-        input.checked = isInverted(input.dataset.key) ? !v : !!v;
-        const state = input.closest(".row").querySelector(".state");
-        if (state) {
-          state.textContent = input.checked ? "Shown" : "Hidden";
-          state.classList.toggle("is-hidden", !input.checked);
-        }
+      input.checked = isInverted(input.dataset.key) ? !v : !!v;
+      const state = input.closest(".row").querySelector(".state");
+      if (state) {
+        state.textContent = input.checked ? "Shown" : "Hidden";
+        state.classList.toggle("is-hidden", !input.checked);
       }
-      else if (document.activeElement !== input) input.value = v ?? "";
     });
     const on = !!current.enabled;
     $("#enabled").setAttribute("aria-checked", String(on));
@@ -93,18 +66,10 @@
   }
 
   function bindInputs() {
-    const timers = {};
     document.addEventListener("change", (e) => {
       const key = e.target.dataset && e.target.dataset.key;
       if (!key) return;
-      if (e.target.type !== "checkbox") return save({ [key]: e.target.value });
       save({ [key]: isInverted(key) ? !e.target.checked : e.target.checked });
-    });
-    document.addEventListener("input", (e) => {
-      if (e.target.tagName !== "TEXTAREA") return;
-      const key = e.target.dataset.key;
-      clearTimeout(timers[key]);
-      timers[key] = setTimeout(() => save({ [key]: e.target.value }), 500);
     });
     $("#enabled").addEventListener("click", () => save({ enabled: !current.enabled }));
   }
@@ -123,7 +88,7 @@
       if (!res || !res.onFeed) return;
       $("#stat-total").textContent = res.total;
       $("#stat-caption").textContent =
-        `of ${res.scanned} loaded posts ${current.gentleMode ? "faded" : "hidden"} on this page`;
+        `of ${res.scanned} loaded posts ${current.gentleMode && !current.readerMode ? "faded" : "hidden"} on this page`;
       const list = $("#stat-breakdown");
       list.textContent = "";
       Object.entries(res.counts)
